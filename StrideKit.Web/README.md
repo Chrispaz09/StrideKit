@@ -1,75 +1,29 @@
-# React + TypeScript + Vite
+﻿# StrideKit Web
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The React app reads the active rotation from GET /api/shoes?archived=false. Retired shoes are excluded from the view. Starting mileage and suggested replacement mileage are recorded values. Keep current mileage, progress bars, run counts and performance sorting deferred until the API supplies those data.
 
-Currently, two official plugins are available:
+## Local development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Use a Node version supported by the locked Vite release. From the solution root, start the configured development API with its existing database.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+dotnet run --project StrideKit.Api --launch-profile https
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+In a second PowerShell terminal run the following commands.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```powershell
+Set-Location StrideKit.Web
+npm ci
+npm run dev
 ```
+
+Open the local URL printed by Vite. Visual Studio uses the same dev command but skips automatic npm installation and production builds.
+
+The Vite development proxy forwards /api to https://localhost:7032. Use a trusted ASP.NET development certificate and enable Node system CA support if needed. To use the API's local http profile instead, set `$env:STRIDEKIT_API_URL='http://localhost:5069'` before starting Vite. Production hosting must route /api to the backend on the same origin.
+
+## Checks
+
+Run `npm run lint` and `npm run build`. Check loading, empty rotation, retry, keyboard selection and narrow layouts. Selecting a shoe uses the loaded collection without another API call.
+
+The local Inter font is distributed under the [SIL Open Font License](public/Inter-LICENSE.txt).
