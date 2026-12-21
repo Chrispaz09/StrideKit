@@ -83,6 +83,11 @@ public sealed class StrideKitApiFactory : WebApplicationFactory<ShoeController>
 
     private async Task<Guid> DatabaseIdentityAsync(SqlConnection admin, string phase)
     {
+        // Keep AUTO_CLOSE from closing the catalog while master reads its recovery metadata.
+        await using var database = new SqlConnection(ConnectionString);
+        Validate(database);
+        await database.OpenAsync();
+
         using var command = admin.CreateCommand();
         command.CommandText = "SELECT database_guid FROM sys.database_recovery_status WHERE database_id = DB_ID(@name)";
         command.Parameters.AddWithValue("@name", InitialCatalog);
