@@ -18,3 +18,57 @@
 - Avoid unrelated changes.
 - Explain significant code changes and the reasoning behind them.
 - Follow existing conventions unless we agree to change them.
+
+## Engineering Standards
+
+- Follow Clean Architecture and SOLID principles.
+- Apply KISS, DRY, and YAGNI appropriately.
+- Favor readability and maintainability over clever implementations.
+- Keep business rules within the domain layer.
+- Keep controllers thin and focused on HTTP responsibilities.
+- Use dependency injection and existing application abstractions.
+- Propagate cancellation tokens through asynchronous operations.
+- Avoid introducing unnecessary dependencies or abstractions.
+- Follow existing naming conventions and project structure.
+
+## Code Review Rules
+
+### Architecture
+
+- Flag violations of Clean Architecture dependency boundaries.
+- Identify business logic leaking into controllers or infrastructure.
+- Identify unnecessary coupling and duplicated business rules.
+
+### Correctness
+
+- Identify logical errors, incorrect state transitions, and edge cases.
+- Check null handling, input validation, and exception handling.
+- Verify that existing business rules remain intact.
+- Identify unintended breaking changes to API contracts.
+
+### Security
+
+- Flag hardcoded credentials, secrets, and sensitive configuration.
+- Identify missing authorization and ownership checks where applicable.
+- Flag exposure of sensitive information through logs or API responses.
+
+### Database and Performance
+
+- Identify inefficient EF Core queries and N+1 query patterns.
+- Flag potential data loss and unintended database modifications.
+- Review migrations for destructive or incompatible changes.
+- Verify appropriate use of entity tracking and asynchronous operations.
+
+### Testing
+
+- Identify missing tests for new or modified business behavior.
+- Flag tests that depend on execution order or shared mutable state.
+- Preserve integration test database isolation safeguards.
+- Verify that tests assert meaningful behavior.
+
+### Review Priorities
+
+- Prioritize correctness, security, data integrity, and regressions.
+- Explain the impact of each finding.
+- Recommend the smallest appropriate correction.
+- Avoid speculative issues and purely subjective stylistic feedback.
