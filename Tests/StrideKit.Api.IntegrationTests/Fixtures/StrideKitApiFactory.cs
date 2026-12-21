@@ -81,13 +81,66 @@ public sealed class StrideKitApiFactory : WebApplicationFactory<ShoeController>
         InitialCatalog = "master"
     }.ConnectionString);
 
-    private async Task<Guid> DatabaseIdentityAsync(SqlConnection admin)
+    private async Task<Guid> DatabaseIdentityAsync(SqlConnection admin, string phase)
     {
+        // Keep AUTO_CLOSE from closing the catalog while master reads its recovery metadata.
+        await using var database = new SqlConnection(ConnectionString);
+        Validate(database);
+        await database.OpenAsync();
+
         using var command = admin.CreateCommand();
         command.CommandText = "SELECT database_guid FROM sys.database_recovery_status WHERE database_id = DB_ID(@name)";
         command.Parameters.AddWithValue("@name", InitialCatalog);
-        return await command.ExecuteScalarAsync() is Guid id && id != Guid.Empty
-            ? id : throw new InvalidOperationException($"Cannot verify ownership of {InitialCatalog}. Check for a leftover catalog.");
+        var result = await command.ExecuteScalarAsync();
+        if (result is Guid id && id != Guid.Empty)
+            return id;
+
+        var reason = result switch
+        {
+            null => "null (no matching row)",
+            DBNull => "DBNull (database_guid is SQL NULL)",
+            Guid => "Guid.Empty",
+            _ => $"unexpected type {result.GetType().FullName}"
+        };
+        var snapshot = await DatabaseDiagnosticsAsync(admin);
+        throw new InvalidOperationException(
+            $"Cannot verify ownership of {InitialCatalog}. Check for a leftover catalog. " +
+            $"Phase={phase}, original scalar={reason}. Follow-up snapshot: {snapshot}");
+    }
+
+    private async Task<string> DatabaseDiagnosticsAsync(SqlConnection admin)
+    {
+        // Metadata may change after the failed lookup. Never use this snapshot to establish ownership.
+        try
+        {
+            using var command = admin.CreateCommand();
+            command.CommandText = """
+                SELECT SERVERPROPERTY('ProductVersion') AS product_version,
+                       SERVERPROPERTY('Edition') AS edition,
+                       CASE WHEN ORIGINAL_LOGIN() = SUSER_SNAME() THEN 1 ELSE 0 END AS login_matches_original,
+                       IS_SRVROLEMEMBER('sysadmin') AS is_sysadmin,
+                       CASE WHEN d.owner_sid IS NULL THEN NULL
+                            WHEN d.owner_sid = SUSER_SID() THEN 1 ELSE 0 END AS is_owner,
+                       target.database_id AS db_id, d.state_desc, d.is_auto_close_on,
+                       CASE WHEN r.database_id IS NULL THEN 0 ELSE 1 END AS recovery_row_present,
+                       CASE WHEN r.database_guid IS NULL THEN 0 ELSE 1 END AS database_guid_available
+                FROM (SELECT DB_ID(@name) AS database_id) AS target
+                LEFT JOIN sys.databases AS d ON d.database_id = target.database_id
+                LEFT JOIN sys.database_recovery_status AS r ON r.database_id = target.database_id
+                """;
+            command.Parameters.AddWithValue("@name", InitialCatalog);
+            await using var reader = await command.ExecuteReaderAsync();
+            if (!await reader.ReadAsync())
+                return "no diagnostic row";
+
+            return string.Join(", ", Enumerable.Range(0, reader.FieldCount).Select(i =>
+                $"{reader.GetName(i)}={(reader.IsDBNull(i) ? "NULL" : reader.GetValue(i))}"));
+        }
+        catch (Exception ex)
+        {
+            // Preserve the original failure without exposing connection or login details.
+            return $"unavailable ({ex.GetType().Name})";
+        }
     }
 
     private async Task CreateDatabaseAsync()
@@ -100,7 +153,7 @@ public sealed class StrideKitApiFactory : WebApplicationFactory<ShoeController>
             using var command = admin.CreateCommand();
             command.CommandText = $"CREATE DATABASE [{InitialCatalog}]";
             await command.ExecuteNonQueryAsync();
-            _ownedDatabase = await DatabaseIdentityAsync(admin);
+            _ownedDatabase = await DatabaseIdentityAsync(admin, "initialization");
         }
 
         await context.Database.MigrateAsync();
@@ -121,7 +174,7 @@ public sealed class StrideKitApiFactory : WebApplicationFactory<ShoeController>
                 await using var admin = AdminConnection();
                 await admin.OpenAsync();
                 if (admin.DataSource != TestServerName || admin.Database != "master" ||
-                    await DatabaseIdentityAsync(admin) != owned)
+                    await DatabaseIdentityAsync(admin, "disposal") != owned)
                     throw new InvalidOperationException($"Ownership uncertain. Leaving {InitialCatalog} intact.");
 
                 using var command = admin.CreateCommand();
