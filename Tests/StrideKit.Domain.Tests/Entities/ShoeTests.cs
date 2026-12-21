@@ -1,0 +1,190 @@
+using StrideKit.Domain.Entities;
+using StrideKit.Domain.Enums;
+using StrideKit.Domain.Exceptions;
+using Xunit;
+
+namespace StrideKit.Domain.Tests.Entities
+{
+    public class ShoeTests
+    {
+        [Theory]
+        [InlineData(0)]
+        [InlineData(25.5)]
+        public void Constructor_ValidShoe_StartsActiveAndUnarchived(double mileage)
+        {
+            var before = DateTimeOffset.UtcNow;
+
+            var shoe = new Shoe("Brooks", "Ghost", mileage);
+
+            Assert.Equal("Brooks", shoe.Brand);
+            Assert.Equal("Ghost", shoe.Model);
+            Assert.Equal(mileage, shoe.StartingMileage);
+            Assert.InRange(shoe.DateAdded, before, DateTimeOffset.UtcNow);
+            Assert.Equal(ShoeStatus.Active, shoe.Status);
+            Assert.False(shoe.IsArchived);
+            Assert.Null(shoe.DateArchived);
+            Assert.Null(shoe.DateRetired);
+        }
+
+        [Theory]
+        [InlineData(null, "Ghost")]
+        [InlineData("", "Ghost")]
+        [InlineData("  ", "Ghost")]
+        [InlineData("Brooks", null)]
+        [InlineData("Brooks", "")]
+        [InlineData("Brooks", "\t")]
+        public void Constructor_MissingBrandOrModel_RejectsInput(string? brand, string? model)
+        {
+            Assert.Throws<DomainValidationException>(() => new Shoe(brand!, model!, 0));
+        }
+
+        [Theory]
+        [InlineData(null, "Ghost")]
+        [InlineData("", "Ghost")]
+        [InlineData("  ", "Ghost")]
+        [InlineData("Brooks", null)]
+        [InlineData("Brooks", "")]
+        [InlineData("Brooks", "\t")]
+        public void SetBrandAndModel_MissingBrandOrModel_RejectsInput(string? brand, string? model)
+        {
+            var shoe = new Shoe("Saucony", "Ride", 0);
+
+            Assert.Throws<DomainValidationException>(() => shoe.SetBrandAndModel(brand!, model!));
+
+            Assert.Equal("Saucony", shoe.Brand);
+            Assert.Equal("Ride", shoe.Model);
+        }
+
+        [Fact]
+        public void SetBrandAndModel_ValidValues_UpdatesBothFields()
+        {
+            var shoe = new Shoe("Saucony", "Ride", 0);
+
+            shoe.SetBrandAndModel("Brooks", "Ghost");
+
+            Assert.Equal("Brooks", shoe.Brand);
+            Assert.Equal("Ghost", shoe.Model);
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(double.NaN)]
+        [InlineData(double.PositiveInfinity)]
+        [InlineData(double.NegativeInfinity)]
+        public void SetStartingMileage_InvalidValue_RejectsCreationAndEdit(double mileage)
+        {
+            var shoe = new Shoe("Brooks", "Ghost", 25);
+
+            Assert.Throws<DomainValidationException>(() => new Shoe("Brooks", "Ghost", mileage));
+            Assert.Throws<DomainValidationException>(() => shoe.SetStartingMileage(mileage));
+            Assert.Equal(25, shoe.StartingMileage);
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        [InlineData(double.NaN)]
+        [InlineData(double.PositiveInfinity)]
+        [InlineData(double.NegativeInfinity)]
+        public void SetSuggestedReplacementMileage_InvalidValue_PreservesPreviousThreshold(double mileage)
+        {
+            var shoe = new Shoe("Brooks", "Ghost", 0);
+            shoe.SetSuggestedReplacementMileage(300);
+
+            Assert.Throws<DomainValidationException>(() => shoe.SetSuggestedReplacementMileage(mileage));
+
+            Assert.Equal(300d, shoe.SuggestedReplacementMileage);
+        }
+
+        [Theory]
+        [InlineData(300.5)]
+        [InlineData(301)]
+        public void SetStartingMileage_ThresholdMetOrExceeded_DoesNotRetire(double mileage)
+        {
+            var shoe = new Shoe("Brooks", "Ghost", 0);
+            shoe.SetSuggestedReplacementMileage(300.5);
+
+            shoe.SetStartingMileage(mileage);
+
+            Assert.Equal(300.5, shoe.SuggestedReplacementMileage);
+            Assert.Equal(ShoeStatus.Active, shoe.Status);
+            Assert.Null(shoe.DateRetired);
+        }
+
+        [Fact]
+        public void SetSuggestedReplacementMileage_Null_ClearsThreshold()
+        {
+            var shoe = new Shoe("Brooks", "Ghost", 0);
+            shoe.SetSuggestedReplacementMileage(300);
+
+            shoe.SetSuggestedReplacementMileage(null);
+
+            Assert.Null(shoe.SuggestedReplacementMileage);
+        }
+
+        [Fact]
+        public void Restore_ArchivedRetiredShoe_PreservesRetirementUntilReactivated()
+        {
+            var shoe = new Shoe("Brooks", "Ghost", 0);
+            shoe.Retire();
+            var retired = shoe.DateRetired;
+            Assert.NotNull(retired);
+            Assert.Equal(ShoeStatus.Retired, shoe.Status);
+            shoe.Retire();
+            Assert.Equal(retired, shoe.DateRetired);
+
+            shoe.Archive();
+            Assert.True(shoe.IsArchived);
+            Assert.Equal(ShoeStatus.Retired, shoe.Status);
+            Assert.Equal(retired, shoe.DateRetired);
+
+            shoe.Restore();
+            Assert.False(shoe.IsArchived);
+            Assert.Null(shoe.DateArchived);
+            Assert.Equal(ShoeStatus.Retired, shoe.Status);
+            Assert.Equal(retired, shoe.DateRetired);
+
+            shoe.Reactivate();
+            Assert.Equal(ShoeStatus.Active, shoe.Status);
+            Assert.Null(shoe.DateRetired);
+        }
+
+        [Fact]
+        public void Archive_ActiveShoe_RepeatedOperationsPreserveState()
+        {
+            var shoe = new Shoe("Brooks", "Ghost", 0);
+            shoe.Archive();
+            var archived = shoe.DateArchived;
+            Assert.NotNull(archived);
+
+            shoe.Archive();
+
+            Assert.Equal(archived, shoe.DateArchived);
+            Assert.True(shoe.IsArchived);
+            Assert.Equal(ShoeStatus.Active, shoe.Status);
+            shoe.Restore();
+            shoe.Restore();
+            shoe.Reactivate();
+            Assert.False(shoe.IsArchived);
+            Assert.Equal(ShoeStatus.Active, shoe.Status);
+            Assert.Null(shoe.DateRetired);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void RetireAndReactivate_ArchivedShoe_RejectBothWithoutChangingState(bool retired)
+        {
+            var shoe = new Shoe("Brooks", "Ghost", 0);
+            if (retired)
+                shoe.Retire();
+            shoe.Archive();
+            var original = (shoe.Status, shoe.DateRetired, shoe.DateArchived);
+
+            Assert.Throws<ArchivedShoeException>(shoe.Retire);
+            Assert.Equal(original, (shoe.Status, shoe.DateRetired, shoe.DateArchived));
+            Assert.Throws<ArchivedShoeException>(shoe.Reactivate);
+            Assert.Equal(original, (shoe.Status, shoe.DateRetired, shoe.DateArchived));
+        }
+    }
+}
