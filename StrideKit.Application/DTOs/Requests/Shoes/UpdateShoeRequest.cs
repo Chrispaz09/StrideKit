@@ -1,4 +1,5 @@
-﻿using StrideKit.Domain.Enums;
+﻿using StrideKit.Domain.Entities;
+using StrideKit.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 
 namespace StrideKit.Application.DTOs.Requests.Shoes
@@ -35,6 +36,9 @@ namespace StrideKit.Application.DTOs.Requests.Shoes
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
+            if (!Shoe.IsValidPurchaseDate(PurchaseDate))
+                yield return new ValidationResult(Shoe.PurchaseDateError, new[] { nameof(PurchaseDate) });
+
             if (RunTypes?.Any(type => !Enum.IsDefined(type)) == true)
                 yield return new ValidationResult("Unknown run type.", new[] { nameof(RunTypes) });
         }

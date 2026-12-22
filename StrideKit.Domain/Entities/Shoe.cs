@@ -27,7 +27,22 @@ namespace StrideKit.Domain.Entities
 
         public ShoeStatus Status { get; private set; } = ShoeStatus.Active;
 
-        public DateOnly? PurchaseDate { get; set; }
+        public const string PurchaseDateError = "Purchase date must be between January 1, 1990 and December 31, 3000.";
+
+        public static bool IsValidPurchaseDate(DateOnly? date) =>
+            date is null or { Year: >= 1990 and <= 3000 };
+
+        public DateOnly? PurchaseDate
+        {
+            get;
+            set
+            {
+                if (!IsValidPurchaseDate(value))
+                    throw new DomainValidationException(PurchaseDateError);
+
+                field = value;
+            }
+        }
 
         public DateTimeOffset DateAdded { get; private set; }
 

@@ -4,14 +4,13 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  devtools: {
-    // Remove this `apply` property to enable devtools for build as well
-    apply: 'serve',
-  },
+  devtools: false,
   plugins: [react(), tailwindcss()],
   server: {
+    port: 5173,
+    strictPort: true,
     proxy: {
-      '/api': process.env.STRIDEKIT_API_URL || 'https://localhost:7032',
+      '/api': process.env.STRIDEKIT_API_URL || 'http://localhost:5069',
     },
   },
 })

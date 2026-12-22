@@ -1,0 +1,17 @@
+[
+  {
+    "Name": "StrideKit Local",
+    "Projects": [
+      {
+        "Path": "StrideKit.Api\\StrideKit.Api.csproj",
+        "Action": "Start",
+        "DebugTarget": "http"
+      },
+      {
+        "Path": "StrideKit.Web\\StrideKit.Web.esproj",
+        "Action": "Start",
+        "DebugTarget": "StrideKit.Web"
+      }
+    ]
+  }
+]

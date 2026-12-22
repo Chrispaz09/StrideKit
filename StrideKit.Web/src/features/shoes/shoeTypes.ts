@@ -1,18 +1,8 @@
-﻿export const activeStatus = 0
+import type { RunType } from './shoeConstants'
 
-export const runTypeLabels: Partial<Record<number, string>> = {
-  0: 'Tempo run',
-  1: 'Speed',
-  2: 'Race day',
-  3: 'Workout',
-  4: 'Long run',
-  5: 'Easy run',
-  6: 'Recovery run',
-}
+export type ShoeAction = 'retire' | 'reactivate' | 'archive' | 'restore'
 
-export interface ShoeResponse {
-  id: number
-  nickname: string | null
+interface ShoeFields {
   brand: string
   model: string
   colorway: string | null
@@ -20,11 +10,24 @@ export interface ShoeResponse {
   suggestedReplacementMileage: number | null
   image: string | null
   notes: string | null
-  status: number
   purchaseDate: string | null
+  runTypes: RunType[]
+}
+
+export interface CreateShoeRequest extends ShoeFields {
+  nickName: string | null
+}
+
+export interface UpdateShoeRequest extends ShoeFields {
+  nickName: string | null
+}
+
+export interface ShoeResponse extends ShoeFields {
+  id: number
+  nickname: string | null
+  status: number
   dateAdded: string
   dateRetired: string | null
   dateArchived: string | null
   isArchived: boolean
-  runTypes: number[]
 }

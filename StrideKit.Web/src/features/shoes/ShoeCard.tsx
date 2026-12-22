@@ -1,5 +1,6 @@
 ﻿import { useState } from 'react'
-import { runTypeLabels, type ShoeResponse } from './shoeTypes'
+import { runTypeLabels } from './shoeConstants'
+import type { ShoeResponse } from './shoeTypes'
 
 function ShoeImage({ src }: { src: string | null }) {
   const [failed, setFailed] = useState(false)

@@ -4,23 +4,26 @@ The React app reads the active rotation from GET /api/shoes?archived=false. Reti
 
 ## Local development
 
-Use a Node version supported by the locked Vite release. From the solution root, start the configured development API with its existing database.
+Use a Node version supported by the locked Vite release. Run `npm ci` in StrideKit.Web on first setup or after dependency changes.
+
+In Visual Studio, select **StrideKit Local** from the startup dropdown and press F5. Reopen StrideKit.sln if the profile is missing. This starts the API with its `http` profile and the web project on http://localhost:5173. The API uses your configured development database. Changes made here persist.
+
+For command-line development, start the API from the solution root.
 
 ```powershell
-dotnet run --project StrideKit.Api --launch-profile https
+dotnet run --project StrideKit.Api --launch-profile http
 ```
 
 In a second PowerShell terminal run the following commands.
 
 ```powershell
 Set-Location StrideKit.Web
-npm ci
 npm run dev
 ```
 
 Open the local URL printed by Vite. Visual Studio uses the same dev command but skips automatic npm installation and production builds.
 
-The Vite development proxy forwards /api to https://localhost:7032. Use a trusted ASP.NET development certificate and enable Node system CA support if needed. To use the API's local http profile instead, set `$env:STRIDEKIT_API_URL='http://localhost:5069'` before starting Vite. Production hosting must route /api to the backend on the same origin.
+Vite forwards /api to http://localhost:5069 over loopback. Set `STRIDEKIT_API_URL` before starting Vite to override the target. Vite stops if port 5173 is occupied so Visual Studio cannot silently launch a different instance. Production hosting must route /api to the backend on the same origin.
 
 ## Checks
 
