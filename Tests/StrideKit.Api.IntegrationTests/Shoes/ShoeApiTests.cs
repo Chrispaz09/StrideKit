@@ -1,4 +1,4 @@
-using System.Net.Http.Json;
+﻿using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -118,6 +118,54 @@ public class ShoeApiTests(StrideKitApiFactory factory) : IClassFixture<StrideKit
     private const string Route = "/api/shoes";
     private readonly HttpClient _client = factory.CreateClient();
     private static readonly object Valid = new { brand = "Stride", model = "Daily" };
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("1990-01-01")]
+    [InlineData("3000-12-31")]
+    public async Task PurchaseDate_Allowed_RoundTripsOnCreateAndUpdate(string? date)
+    {
+        var body = new { brand = "Stride", model = "Daily", purchaseDate = date };
+        var created = await CreateAsync(body);
+        Assert.Equal(date, created.PurchaseDate?.ToString("yyyy-MM-dd"));
+        var other = await CreateAsync(new { brand = "Test", model = "Second", purchaseDate = "2001-01-01" });
+        using var result = await _client.PutAsJsonAsync($"{Route}/{other.Id}", body, Token);
+        Assert.Equal(200, (int)result.StatusCode);
+        Assert.Equal(created.PurchaseDate, (await GetAsync(other.Id)).PurchaseDate);
+    }
+
+    [Theory]
+    [InlineData("1989-12-31")]
+    [InlineData("3001-01-01")]
+    public async Task PurchaseDate_OutsideRange_RejectsBothWrites(string date)
+    {
+        var shoe = await CreateAsync();
+        var body = new { brand = "Test", model = "Daily", purchaseDate = date };
+        using var post = await _client.PostAsJsonAsync(Route, body, Token);
+        using var put = await _client.PutAsJsonAsync($"{Route}/{shoe.Id}", body, Token);
+        foreach (var response in new[] { post, put })
+        {
+            Assert.Equal(400, (int)response.StatusCode);
+            var problem = await response.Content.ReadFromJsonAsync<JsonElement>(Token);
+            Assert.True(problem.GetProperty("errors").TryGetProperty("PurchaseDate", out _));
+        }
+        Assert.Null((await GetAsync(shoe.Id)).PurchaseDate);
+        Assert.Single(await ListAsync(""));
+    }
+
+    [Fact]
+    public async Task RunTypes_KeepNumericIdentitiesAcrossStorageAndApi()
+    {
+        RunType[] types = [RunType.TempoRun, RunType.Speed, RunType.Raceday, RunType.Workout,
+            RunType.LongRun, RunType.EasyRun, RunType.RecoveryRun];
+        var created = await CreateAsync(new { brand = "Test", model = "Daily", runTypes = Enumerable.Range(0, 7) });
+        Assert.Equal(types, created.RunTypes);
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<StrideKitDbContext>();
+        var json = await db.Database.SqlQuery<string>(
+            $"SELECT RunTypes AS [Value] FROM Shoes WHERE Id = {created.Id}").SingleAsync(Token);
+        Assert.Equal(Enumerable.Range(0, 7), JsonSerializer.Deserialize<int[]>(json));
+    }
 
     public async ValueTask InitializeAsync() => await factory.ResetAsync();
 
@@ -279,7 +327,7 @@ public class ShoeApiTests(StrideKitApiFactory factory) : IClassFixture<StrideKit
         {
             brand = new string('B', 100), model = new string('M', 100),
             purchaseDate = "2025-01-02", suggestedReplacementMileage = 300,
-            runTypes = new[] { 0, 1 }, notes = new string('N', 2000)
+            runTypes = new[] { RunType.TempoRun, RunType.LongRun }, notes = new string('N', 2000)
         });
         Assert.Equal(new DateOnly(2025, 1, 2), created.PurchaseDate);
         Assert.Equal(300d, created.SuggestedReplacementMileage);
@@ -292,7 +340,7 @@ public class ShoeApiTests(StrideKitApiFactory factory) : IClassFixture<StrideKit
             brand = "Stride", model = "Tempo", nickName = "Blue", colorway = "Navy",
             image = "blue.jpg", notes = "Track", startingMileage = 42.5,
             purchaseDate = "2025-04-05", suggestedReplacementMileage = (double?)null,
-            runTypes = new[] { 2 }
+            runTypes = new[] { RunType.EasyRun }
         }, Token);
         Assert.Equal(200, (int)result.StatusCode);
         var saved = await GetAsync(created.Id);

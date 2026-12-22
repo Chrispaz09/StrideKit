@@ -1,0 +1,35 @@
+﻿@import "tailwindcss";
+
+@font-face {
+  font-family: Inter;
+  src: url('/inter.woff2') format('woff2');
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: Inter, sans-serif;
+  --color-night: #101215;
+  --color-line: #35373b;
+  --color-muted: #b0b5bd;
+  --color-lime: #ceff44;
+  --color-card: #f1f2ef;
+  --color-ink: #2047db;
+  --color-panel: #edf4ff;
+  --color-sky-end: #99b5ff;
+  --radius-card: 7px;
+  --spacing-gutter: 13px;
+  --breakpoint-desktop: 951px;
+}
+
+body {
+  @apply bg-night text-white;
+}
+
+button {
+  cursor: pointer;
+}
+
+.rail {
+  scrollbar-color: var(--color-lime) var(--color-line);
+  scrollbar-width: thin;
+}

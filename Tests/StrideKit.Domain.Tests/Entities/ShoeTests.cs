@@ -8,6 +8,17 @@ namespace StrideKit.Domain.Tests.Entities
     public class ShoeTests
     {
         [Theory]
+        [InlineData(1989, 12, 31)]
+        [InlineData(3001, 1, 1)]
+        public void PurchaseDate_OutOfRange_PreservesPreviousDate(int year, int month, int day)
+        {
+            var original = new DateOnly(1990, 1, 1);
+            var shoe = new Shoe("Brand", "Model", 0) { PurchaseDate = original };
+            Assert.Throws<DomainValidationException>(() => shoe.PurchaseDate = new DateOnly(year, month, day));
+            Assert.Equal(original, shoe.PurchaseDate);
+        }
+
+        [Theory]
         [InlineData(0)]
         [InlineData(25.5)]
         public void Constructor_ValidShoe_StartsActiveAndUnarchived(double mileage)
