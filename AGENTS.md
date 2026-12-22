@@ -72,3 +72,13 @@
 - Explain the impact of each finding.
 - Recommend the smallest appropriate correction.
 - Avoid speculative issues and purely subjective stylistic feedback.
+
+## Frontend Design
+
+- Use docs/design/StrideKit-Rotation.html as the primary
+  visual reference for the StrideKit frontend.
+- Preserve the existing dark and lime-green visual identity.
+- Use Tailwind CSS and reusable React components.
+- Centralize shared design tokens in the frontend theme.
+- Do not introduce significant visual changes without approval.
+- Treat prototypes as design references, not production code.
