@@ -29,6 +29,8 @@ namespace StrideKit.Domain.Entities
 
         public const string PurchaseDateError = "Purchase date must be between January 1, 1990 and December 31, 3000.";
 
+        public string UserId { get; private set; }
+
         public static bool IsValidPurchaseDate(DateOnly? date) =>
             date is null or { Year: >= 1990 and <= 3000 };
 

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics;
+using StrideKit.Application.Exceptions;
 using StrideKit.Domain.Exceptions;
 
 namespace StrideKit.Api.ExceptionHandlers
@@ -17,8 +18,13 @@ namespace StrideKit.Api.ExceptionHandlers
         {
             var (status, detail) = exception switch
             {
+                //Domain Errors
                 DomainValidationException => (StatusCodes.Status400BadRequest, exception.Message),
                 ArchivedShoeException => (StatusCodes.Status409Conflict, exception.Message),
+                //Application Errors
+                RegistrationFailedException => (StatusCodes.Status400BadRequest, exception.Message),
+                LoginFailedException => (StatusCodes.Status400BadRequest, exception.Message),
+                //Other Errors
                 KeyNotFoundException => (StatusCodes.Status404NotFound, "The requested resource was not found."),
                 ArgumentOutOfRangeException { ParamName: "id" } =>
                     (StatusCodes.Status400BadRequest, "The ID must be greater than zero."),
