@@ -4,7 +4,9 @@ using StrideKit.Api.ExceptionHandlers;
 using StrideKit.Application.Implementations.Services;
 using StrideKit.Application.Interfaces.Repositories;
 using StrideKit.Application.Interfaces.Services;
+using StrideKit.Application.Interfaces.Services.Auth;
 using StrideKit.Infrastructure.Identity.Entities;
+using StrideKit.Infrastructure.Identity.Services;
 using StrideKit.Infrastructure.Persistence;
 using StrideKit.Infrastructure.Repositories;
 
@@ -40,6 +42,7 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddScoped<IShoeRepository, ShoeRepository>();
 builder.Services.AddScoped<IShoeService, ShoeService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
 
 var app = builder.Build();
 

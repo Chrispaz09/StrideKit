@@ -21,4 +21,8 @@
     <ProjectReference Include="..\StrideKit.Infrastructure\StrideKit.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Interfaces\Services\" />
+  </ItemGroup>
+
 </Project>
