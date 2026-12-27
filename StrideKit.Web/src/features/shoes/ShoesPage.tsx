@@ -1,3 +1,4 @@
+import { unauthorized } from '../../api/apiError'
 import { useEffect, useRef, useState } from 'react'
 import { ShoeCard } from './ShoeCard'
 import { ShoeForm } from './ShoeForm'
@@ -15,7 +16,7 @@ const filters = [
 type View = typeof filters[number]['status']
 type Collection = ShoeResponse[] | 'loading' | 'error'
 
-function useShoeList(archived: boolean) {
+function useShoeList(archived: boolean, onExpired?: () => void) {
   const [list, setList] = useState<Collection>('loading')
   const loading = list === 'loading'
 
@@ -27,11 +28,12 @@ function useShoeList(archived: boolean) {
       .then(shoes => {
         if (!signal.aborted) setList(shoes.filter(shoe => shoe.isArchived === archived))
       })
-      .catch(() => {
+      .catch(error => {
+        if (!signal.aborted && unauthorized(error)) return onExpired?.()
         if (!signal.aborted) setList('error')
       })
     return () => controller.abort()
-  }, [archived, loading])
+  }, [archived, loading, onExpired])
 
   return [list, setList] as const
 }
@@ -43,9 +45,9 @@ function reconcile(shoes: ShoeResponse[], saved: ShoeResponse, archived: boolean
     : [...shoes, saved]
 }
 
-export function ShoesPage() {
-  const [rotation, setRotation] = useShoeList(false)
-  const [archive, setArchive] = useShoeList(true)
+export function ShoesPage({ onExpired }: { onExpired?: () => void }) {
+  const [rotation, setRotation] = useShoeList(false, onExpired)
+  const [archive, setArchive] = useShoeList(true, onExpired)
   const [selectedId, setSelectedId] = useState<number>()
   const [editor, setEditor] = useState<'add' | ShoeResponse>()
   const [view, setView] = useState<View>(activeStatus)
@@ -88,9 +90,15 @@ export function ShoesPage() {
 
   async function save(request: CreateShoeRequest, signal: AbortSignal) {
     if (!editor || !Array.isArray(rotation)) return
-    const saved = editor === 'add'
-      ? await createShoe(request, signal)
-      : await updateShoe(editor.id, request, signal)
+    let saved: ShoeResponse
+    try {
+      saved = editor === 'add'
+        ? await createShoe(request, signal)
+        : await updateShoe(editor.id, request, signal)
+    } catch (error) {
+      if (!signal.aborted && unauthorized(error)) return onExpired?.()
+      throw error
+    }
     if (signal.aborted) return
 
     const target = editor === 'add' ? activeStatus : view
@@ -118,6 +126,7 @@ export function ShoesPage() {
       setNotice(`${saved.brand} ${saved.model} is now in ${destination}.`)
     } catch (error) {
       if (signal.aborted) return
+      if (unauthorized(error)) return onExpired?.()
       setRefreshReason(error instanceof ShoeApiError ? error.message : 'We couldn’t confirm the status change.')
       setArchive('error')
       setRotation('error')
