@@ -6,6 +6,8 @@ namespace StrideKit.Application.DTOs.Responses.Shoes
     {
         public int Id { get; set; }
 
+        public required string UserId { get; init; }
+
         public string? Nickname { get; init; }
 
         public required string Brand { get; init; }

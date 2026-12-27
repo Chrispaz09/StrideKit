@@ -1,6 +1,8 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using StrideKit.Api;
 using StrideKit.Api.ExceptionHandlers;
+using StrideKit.Api.Services.Auth;
 using StrideKit.Application.Implementations.Services;
 using StrideKit.Application.Interfaces.Repositories;
 using StrideKit.Application.Interfaces.Services;
@@ -43,6 +45,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddScoped<IShoeRepository, ShoeRepository>();
 builder.Services.AddScoped<IShoeService, ShoeService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 
 var app = builder.Build();
 

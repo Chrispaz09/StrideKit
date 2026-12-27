@@ -104,7 +104,7 @@ public class AuthApiTests(StrideKitApiFactory factory) : IClassFixture<StrideKit
         using var response = await _client.PostAsJsonAsync("/api/auth/register",
             new { Username, Password = "Stride!Only" }, Token);
         var problem = await AssertProblemAsync(response);
-        Assert.Contains("digit", problem.GetRawText(), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("digit", problem.GetProperty("detail").GetString(), StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]

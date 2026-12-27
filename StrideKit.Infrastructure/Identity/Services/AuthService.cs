@@ -58,7 +58,10 @@ namespace StrideKit.Infrastructure.Identity.Services
 
             if(!result.Succeeded)
             {
-                throw new RegistrationFailedException(result.Errors.Select(m => m.Description));
+                var passwordErrors = result.Errors
+                    .Where(error => error.Code.StartsWith("Password", StringComparison.Ordinal))
+                    .Select(error => error.Description);
+                throw new RegistrationFailedException(passwordErrors);
             }
 
             return new UserResponse()

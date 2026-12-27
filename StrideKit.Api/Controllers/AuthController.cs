@@ -1,9 +1,9 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using StrideKit.Api;
 using StrideKit.Application.DTOs.Requests.Auth;
 using StrideKit.Application.DTOs.Responses.Auth;
 using StrideKit.Application.Interfaces.Services.Auth;
-using System.Security.Claims;
 
 [ApiController]
 [Route("api/auth")]
@@ -11,9 +11,12 @@ public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
 
-    public AuthController(IAuthService authService)
+    private readonly ICurrentUserService _currentUserService;
+
+    public AuthController(IAuthService authService, ICurrentUserService currentUserService)
     {
         _authService = authService;
+        _currentUserService = currentUserService;
     }
 
     [HttpPost("register")]
@@ -40,10 +43,10 @@ public class AuthController : ControllerBase
     [HttpGet("me")]
     public ActionResult<UserResponse> GetCurrentUser()
     {
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var userId = _currentUserService.UserId;
         var username = User.Identity?.Name;
 
-        if (userId is null || username is null)
+        if (string.IsNullOrWhiteSpace(userId) || username is null)
         {
             return Unauthorized();
         }

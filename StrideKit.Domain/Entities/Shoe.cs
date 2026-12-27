@@ -54,13 +54,15 @@ namespace StrideKit.Domain.Entities
 
         public List<RunType> RunTypes { get; set; } = new();
 
-        public Shoe(string brand, string model, double startingMileage)
+        public Shoe(string brand, string model, double startingMileage, string userId)
         {
-            
+            if (string.IsNullOrWhiteSpace(userId))
+                throw new DomainValidationException("A shoe owner is required.");
 
             SetBrandAndModel(brand, model);
             SetStartingMileage(startingMileage);
             DateAdded = DateTimeOffset.UtcNow;
+            UserId = userId;
         }
 
         private void EnsureNotArchived()

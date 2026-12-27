@@ -1,10 +1,12 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using StrideKit.Application.DTOs.Requests.Shoes;
 using StrideKit.Application.DTOs.Responses.Shoes;
 using StrideKit.Application.Interfaces.Services;
 
 namespace StrideKit.Api.Controllers
 {
+    [Authorize]
     [ApiController]
     [Route("api/shoes")]
     public class ShoeController : ControllerBase
