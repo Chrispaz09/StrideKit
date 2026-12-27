@@ -1,9 +1,11 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using StrideKit.Domain.Entities;
+using StrideKit.Infrastructure.Identity.Entities;
 
 namespace StrideKit.Infrastructure.Persistence;
 
-public class StrideKitDbContext : DbContext
+public class StrideKitDbContext : IdentityDbContext<ApplicationUser>
 {
     public StrideKitDbContext(
         DbContextOptions<StrideKitDbContext> options)

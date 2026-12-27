@@ -1,8 +1,14 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using StrideKit.Api;
 using StrideKit.Api.ExceptionHandlers;
+using StrideKit.Api.Services.Auth;
 using StrideKit.Application.Implementations.Services;
 using StrideKit.Application.Interfaces.Repositories;
 using StrideKit.Application.Interfaces.Services;
+using StrideKit.Application.Interfaces.Services.Auth;
+using StrideKit.Infrastructure.Identity.Entities;
+using StrideKit.Infrastructure.Identity.Services;
 using StrideKit.Infrastructure.Persistence;
 using StrideKit.Infrastructure.Repositories;
 
@@ -26,8 +32,20 @@ builder.Services.AddDbContext<StrideKitDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("StrideKitDb")));
 
+builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
+{
+    options.SignIn.RequireConfirmedAccount = false;
+    options.SignIn.RequireConfirmedEmail = false;
+    options.User.RequireUniqueEmail = false;
+})
+.AddEntityFrameworkStores<StrideKitDbContext>();
+
+builder.Services.AddAuthorization();
+
 builder.Services.AddScoped<IShoeRepository, ShoeRepository>();
 builder.Services.AddScoped<IShoeService, ShoeService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 
 var app = builder.Build();
 
@@ -43,6 +61,7 @@ if (app.Environment.IsDevelopment())
 app.UseExceptionHandler();
 app.UseHttpsRedirection();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

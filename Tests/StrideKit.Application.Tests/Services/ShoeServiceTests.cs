@@ -1,4 +1,5 @@
 using Moq;
+using StrideKit.Application.Interfaces.Services.Auth;
 using StrideKit.Application.DTOs.Requests.Shoes;
 using StrideKit.Application.Implementations.Services;
 using StrideKit.Application.Interfaces.Repositories;
@@ -11,18 +12,19 @@ namespace StrideKit.Application.Tests.Services
 {
     public class ShoeServiceTests
     {
+        private const string OwnerId = "runner";
         private readonly Mock<IShoeRepository> _repository = new();
         private readonly ShoeService _service;
 
         public ShoeServiceTests()
         {
-            _service = new ShoeService(_repository.Object);
+            _service = new ShoeService(_repository.Object, Mock.Of<ICurrentUserService>(user => user.UserId == OwnerId));
         }
 
         private Shoe ExistingShoe()
         {
-            var shoe = new Shoe("Brooks", "Ghost", 10) { Id = 42 };
-            _repository.Setup(r => r.GetByIdAsync(shoe.Id, It.IsAny<CancellationToken>()))
+            var shoe = new Shoe("Brooks", "Ghost", 10, OwnerId) { Id = 42 };
+            _repository.Setup(r => r.GetByIdAsync(shoe.Id, OwnerId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(shoe);
             return shoe;
         }
@@ -51,7 +53,7 @@ namespace StrideKit.Application.Tests.Services
             var result = await _service.CreateShoeAsync(request, TestContext.Current.CancellationToken);
 
             _repository.Verify(r => r.AddAsync(It.Is<Shoe>(s =>
-                s.Brand == request.Brand && s.Model == request.Model && s.NickName == request.NickName &&
+                s.UserId == OwnerId && s.Brand == request.Brand && s.Model == request.Model && s.NickName == request.NickName &&
                 s.StartingMileage == request.StartingMileage && s.SuggestedReplacementMileage == threshold &&
                 s.RunTypes.SequenceEqual(request.RunTypes) && s.PurchaseDate == request.PurchaseDate &&
                 s.Colorway == request.Colorway && s.Image == request.Image && s.Notes == request.Notes),
@@ -109,13 +111,13 @@ namespace StrideKit.Application.Tests.Services
         [Fact]
         public async Task GetAllShoesAsync_DefaultFilter_RequestsUnarchivedAndReturnsEmptyList()
         {
-            _repository.Setup(r => r.GetAllAsync(false, It.IsAny<CancellationToken>()))
+            _repository.Setup(r => r.GetAllAsync(OwnerId, false, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new List<Shoe>());
 
             var result = await _service.GetAllShoesAsync(token: TestContext.Current.CancellationToken);
 
             Assert.Empty(result);
-            _repository.Verify(r => r.GetAllAsync(false, It.IsAny<CancellationToken>()), Times.Once);
+            _repository.Verify(r => r.GetAllAsync(OwnerId, false, It.IsAny<CancellationToken>()), Times.Once);
             _repository.VerifyNoOtherCalls();
         }
 
@@ -124,17 +126,17 @@ namespace StrideKit.Application.Tests.Services
         [InlineData(false)]
         public async Task GetAllShoesAsync_ExplicitFilter_ForwardsFilterAndMapsResults(bool archived)
         {
-            var shoe = new Shoe("Brooks", "Ghost", 5) { Id = 9 };
+            var shoe = new Shoe("Brooks", "Ghost", 5, OwnerId) { Id = 9 };
             if (archived)
                 shoe.Archive();
-            _repository.Setup(r => r.GetAllAsync(archived, It.IsAny<CancellationToken>()))
+            _repository.Setup(r => r.GetAllAsync(OwnerId, archived, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new List<Shoe> { shoe });
 
             var result = Assert.Single(await _service.GetAllShoesAsync(archived, TestContext.Current.CancellationToken));
 
             Assert.Equal(shoe.Id, result.Id);
             Assert.Equal(archived, result.IsArchived);
-            _repository.Verify(r => r.GetAllAsync(archived, It.IsAny<CancellationToken>()), Times.Once);
+            _repository.Verify(r => r.GetAllAsync(OwnerId, archived, It.IsAny<CancellationToken>()), Times.Once);
             _repository.VerifyNoOtherCalls();
         }
 
@@ -269,7 +271,7 @@ namespace StrideKit.Application.Tests.Services
         public async Task OperationsById_MissingShoe_ThrowWithoutWriting()
         {
             const int id = 91;
-            _repository.Setup(r => r.GetByIdAsync(id, It.IsAny<CancellationToken>())).ReturnsAsync((Shoe?)null);
+            _repository.Setup(r => r.GetByIdAsync(id, OwnerId, It.IsAny<CancellationToken>())).ReturnsAsync((Shoe?)null);
             var request = new UpdateShoeRequest { Brand = "Brooks", Model = "Ghost" };
 
             await Assert.ThrowsAsync<KeyNotFoundException>(() => _service.GetShoeByIdAsync(id, TestContext.Current.CancellationToken));

@@ -7,13 +7,24 @@ namespace StrideKit.Domain.Tests.Entities
 {
     public class ShoeTests
     {
+        private const string OwnerId = "runner";
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("   ")]
+        public void Constructor_MissingOwner_ThrowsDomainValidationException(string? userId)
+        {
+            Assert.Throws<DomainValidationException>(() => new Shoe("Brooks", "Ghost", 0, userId!));
+        }
+
         [Theory]
         [InlineData(1989, 12, 31)]
         [InlineData(3001, 1, 1)]
         public void PurchaseDate_OutOfRange_PreservesPreviousDate(int year, int month, int day)
         {
             var original = new DateOnly(1990, 1, 1);
-            var shoe = new Shoe("Brand", "Model", 0) { PurchaseDate = original };
+            var shoe = new Shoe("Brand", "Model", 0, OwnerId) { PurchaseDate = original };
             Assert.Throws<DomainValidationException>(() => shoe.PurchaseDate = new DateOnly(year, month, day));
             Assert.Equal(original, shoe.PurchaseDate);
         }
@@ -25,7 +36,8 @@ namespace StrideKit.Domain.Tests.Entities
         {
             var before = DateTimeOffset.UtcNow;
 
-            var shoe = new Shoe("Brooks", "Ghost", mileage);
+            var shoe = new Shoe("Brooks", "Ghost", mileage, OwnerId);
+            Assert.Equal(OwnerId, shoe.UserId);
 
             Assert.Equal("Brooks", shoe.Brand);
             Assert.Equal("Ghost", shoe.Model);
@@ -46,7 +58,7 @@ namespace StrideKit.Domain.Tests.Entities
         [InlineData("Brooks", "\t")]
         public void Constructor_MissingBrandOrModel_RejectsInput(string? brand, string? model)
         {
-            Assert.Throws<DomainValidationException>(() => new Shoe(brand!, model!, 0));
+            Assert.Throws<DomainValidationException>(() => new Shoe(brand!, model!, 0, OwnerId));
         }
 
         [Theory]
@@ -58,7 +70,7 @@ namespace StrideKit.Domain.Tests.Entities
         [InlineData("Brooks", "\t")]
         public void SetBrandAndModel_MissingBrandOrModel_RejectsInput(string? brand, string? model)
         {
-            var shoe = new Shoe("Saucony", "Ride", 0);
+            var shoe = new Shoe("Saucony", "Ride", 0, OwnerId);
 
             Assert.Throws<DomainValidationException>(() => shoe.SetBrandAndModel(brand!, model!));
 
@@ -69,7 +81,7 @@ namespace StrideKit.Domain.Tests.Entities
         [Fact]
         public void SetBrandAndModel_ValidValues_UpdatesBothFields()
         {
-            var shoe = new Shoe("Saucony", "Ride", 0);
+            var shoe = new Shoe("Saucony", "Ride", 0, OwnerId);
 
             shoe.SetBrandAndModel("Brooks", "Ghost");
 
@@ -84,9 +96,9 @@ namespace StrideKit.Domain.Tests.Entities
         [InlineData(double.NegativeInfinity)]
         public void SetStartingMileage_InvalidValue_RejectsCreationAndEdit(double mileage)
         {
-            var shoe = new Shoe("Brooks", "Ghost", 25);
+            var shoe = new Shoe("Brooks", "Ghost", 25, OwnerId);
 
-            Assert.Throws<DomainValidationException>(() => new Shoe("Brooks", "Ghost", mileage));
+            Assert.Throws<DomainValidationException>(() => new Shoe("Brooks", "Ghost", mileage, OwnerId));
             Assert.Throws<DomainValidationException>(() => shoe.SetStartingMileage(mileage));
             Assert.Equal(25, shoe.StartingMileage);
         }
@@ -99,7 +111,7 @@ namespace StrideKit.Domain.Tests.Entities
         [InlineData(double.NegativeInfinity)]
         public void SetSuggestedReplacementMileage_InvalidValue_PreservesPreviousThreshold(double mileage)
         {
-            var shoe = new Shoe("Brooks", "Ghost", 0);
+            var shoe = new Shoe("Brooks", "Ghost", 0, OwnerId);
             shoe.SetSuggestedReplacementMileage(300);
 
             Assert.Throws<DomainValidationException>(() => shoe.SetSuggestedReplacementMileage(mileage));
@@ -112,7 +124,7 @@ namespace StrideKit.Domain.Tests.Entities
         [InlineData(301)]
         public void SetStartingMileage_ThresholdMetOrExceeded_DoesNotRetire(double mileage)
         {
-            var shoe = new Shoe("Brooks", "Ghost", 0);
+            var shoe = new Shoe("Brooks", "Ghost", 0, OwnerId);
             shoe.SetSuggestedReplacementMileage(300.5);
 
             shoe.SetStartingMileage(mileage);
@@ -125,7 +137,7 @@ namespace StrideKit.Domain.Tests.Entities
         [Fact]
         public void SetSuggestedReplacementMileage_Null_ClearsThreshold()
         {
-            var shoe = new Shoe("Brooks", "Ghost", 0);
+            var shoe = new Shoe("Brooks", "Ghost", 0, OwnerId);
             shoe.SetSuggestedReplacementMileage(300);
 
             shoe.SetSuggestedReplacementMileage(null);
@@ -136,7 +148,7 @@ namespace StrideKit.Domain.Tests.Entities
         [Fact]
         public void Restore_ArchivedRetiredShoe_PreservesRetirementUntilReactivated()
         {
-            var shoe = new Shoe("Brooks", "Ghost", 0);
+            var shoe = new Shoe("Brooks", "Ghost", 0, OwnerId);
             shoe.Retire();
             var retired = shoe.DateRetired;
             Assert.NotNull(retired);
@@ -163,7 +175,7 @@ namespace StrideKit.Domain.Tests.Entities
         [Fact]
         public void Archive_ActiveShoe_RepeatedOperationsPreserveState()
         {
-            var shoe = new Shoe("Brooks", "Ghost", 0);
+            var shoe = new Shoe("Brooks", "Ghost", 0, OwnerId);
             shoe.Archive();
             var archived = shoe.DateArchived;
             Assert.NotNull(archived);
@@ -186,7 +198,7 @@ namespace StrideKit.Domain.Tests.Entities
         [InlineData(true)]
         public void RetireAndReactivate_ArchivedShoe_RejectBothWithoutChangingState(bool retired)
         {
-            var shoe = new Shoe("Brooks", "Ghost", 0);
+            var shoe = new Shoe("Brooks", "Ghost", 0, OwnerId);
             if (retired)
                 shoe.Retire();
             shoe.Archive();

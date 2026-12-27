@@ -29,6 +29,8 @@ namespace StrideKit.Domain.Entities
 
         public const string PurchaseDateError = "Purchase date must be between January 1, 1990 and December 31, 3000.";
 
+        public string UserId { get; private set; }
+
         public static bool IsValidPurchaseDate(DateOnly? date) =>
             date is null or { Year: >= 1990 and <= 3000 };
 
@@ -52,13 +54,15 @@ namespace StrideKit.Domain.Entities
 
         public List<RunType> RunTypes { get; set; } = new();
 
-        public Shoe(string brand, string model, double startingMileage)
+        public Shoe(string brand, string model, double startingMileage, string userId)
         {
-            
+            if (string.IsNullOrWhiteSpace(userId))
+                throw new DomainValidationException("A shoe owner is required.");
 
             SetBrandAndModel(brand, model);
             SetStartingMileage(startingMileage);
             DateAdded = DateTimeOffset.UtcNow;
+            UserId = userId;
         }
 
         private void EnsureNotArchived()

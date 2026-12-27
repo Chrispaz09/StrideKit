@@ -65,6 +65,7 @@ public sealed class StrideKitApiFactory : WebApplicationFactory<ShoeController>
         using var scope = Services.CreateScope();
         var context = VerifiedContext(scope);
         await context.Shoes.ExecuteDeleteAsync();
+        await context.Users.ExecuteDeleteAsync();
     }
 
     private StrideKitDbContext VerifiedContext(IServiceScope scope)

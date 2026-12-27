@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using StrideKit.Domain.Entities;
+using StrideKit.Infrastructure.Identity.Entities;
 
 namespace StrideKit.Infrastructure.Persistence.Configurations;
 
@@ -40,6 +41,10 @@ public class ShoeConfiguration : IEntityTypeConfiguration<Shoe>
         builder.Property(s => s.Status)
             .HasConversion<string>()
             .HasMaxLength(20)
+            .IsRequired();
+        builder.HasOne<ApplicationUser>()
+            .WithMany(user => user.Shoes)
+            .HasForeignKey(shoe => shoe.UserId)
             .IsRequired();
     }
 }

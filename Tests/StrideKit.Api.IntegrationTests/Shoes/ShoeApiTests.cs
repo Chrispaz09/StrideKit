@@ -21,65 +21,6 @@ namespace StrideKit.Api.IntegrationTests.Shoes;
 public class ShoeHostTests
 {
     [Fact]
-    public async Task GetAll_MalformedArchivedFlag_ReturnsBadRequest()
-    {
-        await using var factory = new StrideKitApiFactory();
-        using var client = factory.CreateClient();
-        using var response = await client.GetAsync("/api/shoes?archived=maybe", TestContext.Current.CancellationToken);
-        Assert.Equal(400, (int)response.StatusCode);
-    }
-
-    [Theory]
-    [InlineData("get")]
-    [InlineData("edit")]
-    [InlineData("retire")]
-    [InlineData("reactivate")]
-    [InlineData("archive")]
-    [InlineData("restore")]
-    public async Task Lookup_NonPositiveIds_ReturnProblemDetails(string operation)
-    {
-        await using var factory = new StrideKitApiFactory();
-        using var client = factory.CreateClient();
-        await ShoeApiTests.AssertProblemAsync(client, 0, operation, 400);
-        await ShoeApiTests.AssertProblemAsync(client, -1, operation, 400);
-    }
-
-    [Theory]
-    [InlineData(400)]
-    [InlineData(500)]
-    public async Task GetById_ServiceThrows_ReturnsProblemDetails(int status)
-    {
-        const string message = "Synthetic service failure";
-        var service = new Mock<IShoeService>();
-        service.Setup(s => s.GetShoeByIdAsync(42, It.IsAny<CancellationToken>()))
-            .ThrowsAsync(status == 400 ? new DomainValidationException(message) : new Exception(message));
-
-        await using var factory = new StrideKitApiFactory();
-        await using var host = factory.WithWebHostBuilder(builder =>
-            builder.ConfigureTestServices(services =>
-            {
-                services.RemoveAll<IShoeService>();
-                services.AddSingleton(service.Object);
-            }));
-        using var client = host.CreateClient(factory.ClientOptions);
-
-        using var response = await client.GetAsync("/api/shoes/42", TestContext.Current.CancellationToken);
-
-        service.Verify(s => s.GetShoeByIdAsync(42, It.IsAny<CancellationToken>()), Times.Once);
-        Assert.Equal(status, (int)response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        var problem = JsonSerializer.Deserialize<JsonElement>(body);
-        Assert.Equal(status, problem.GetProperty("status").GetInt32());
-        Assert.Equal(status == 400 ? message : "An unexpected error occurred.", problem.GetProperty("detail").GetString());
-        if (status == 500)
-        {
-            Assert.DoesNotContain(message, body);
-            Assert.DoesNotContain("stackTrace", body, StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("System.Exception", body);
-        }
-    }
-    [Fact]
     public async Task TestHost_UsesOnlyGeneratedSqlServerCatalog()
     {
         await using var factory = new StrideKitApiFactory();
@@ -167,7 +108,165 @@ public class ShoeApiTests(StrideKitApiFactory factory) : IClassFixture<StrideKit
         Assert.Equal(Enumerable.Range(0, 7), JsonSerializer.Deserialize<int[]>(json));
     }
 
-    public async ValueTask InitializeAsync() => await factory.ResetAsync();
+    [Fact]
+    public async Task GetAll_MalformedArchivedFlag_ReturnsBadRequest()
+    {
+        var client = _client;
+        using var response = await client.GetAsync("/api/shoes?archived=maybe", TestContext.Current.CancellationToken);
+        Assert.Equal(400, (int)response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("get")]
+    [InlineData("edit")]
+    [InlineData("retire")]
+    [InlineData("reactivate")]
+    [InlineData("archive")]
+    [InlineData("restore")]
+    public async Task Lookup_NonPositiveIds_ReturnProblemDetails(string operation)
+    {
+        var client = _client;
+        await ShoeApiTests.AssertProblemAsync(client, 0, operation, 400);
+        await ShoeApiTests.AssertProblemAsync(client, -1, operation, 400);
+    }
+
+    [Theory]
+    [InlineData(400)]
+    [InlineData(500)]
+    public async Task GetById_ServiceThrows_ReturnsProblemDetails(int status)
+    {
+        const string message = "Synthetic service failure";
+        var service = new Mock<IShoeService>();
+        service.Setup(s => s.GetShoeByIdAsync(42, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(status == 400 ? new DomainValidationException(message) : new Exception(message));
+
+        await using var host = factory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IShoeService>();
+                services.AddSingleton(service.Object);
+            }));
+        using var client = host.CreateClient(factory.ClientOptions);
+        await SignInAsync(client, "HostRunner");
+
+        using var response = await client.GetAsync("/api/shoes/42", TestContext.Current.CancellationToken);
+
+        service.Verify(s => s.GetShoeByIdAsync(42, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal(status, (int)response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var problem = JsonSerializer.Deserialize<JsonElement>(body);
+        Assert.Equal(status, problem.GetProperty("status").GetInt32());
+        Assert.Equal(status == 400 ? message : "An unexpected error occurred.", problem.GetProperty("detail").GetString());
+        if (status == 500)
+        {
+            Assert.DoesNotContain(message, body);
+            Assert.DoesNotContain("stackTrace", body, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("System.Exception", body);
+        }
+    }
+    private string _ownerId = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        await factory.ResetAsync();
+        _ownerId = await SignInAsync(_client, "Owner");
+    }
+
+    private static async Task<string> SignInAsync(HttpClient client, string username)
+    {
+        var credentials = new { username, password = "Stride!2026" };
+        using var registration = await client.PostAsJsonAsync("/api/auth/register", credentials, Token);
+        Assert.Equal(200, (int)registration.StatusCode);
+        var id = (await registration.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("id").GetString();
+        Assert.False(string.IsNullOrWhiteSpace(id));
+        using var login = await client.PostAsJsonAsync("/api/auth/login", credentials, Token);
+        Assert.Equal(200, (int)login.StatusCode);
+        Assert.Equal(id, (await login.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("id").GetString());
+        return id;
+    }
+
+    [Theory]
+    [InlineData("create")]
+    [InlineData("list")]
+    [InlineData("archived")]
+    [InlineData("get")]
+    [InlineData("edit")]
+    [InlineData("archive")]
+    [InlineData("restore")]
+    [InlineData("retire")]
+    [InlineData("reactivate")]
+    public async Task Anonymous_ReturnsUnauthorized(string operation)
+    {
+        using var anonymous = factory.CreateClient();
+        using var response = operation switch
+        {
+            "create" => await anonymous.PostAsJsonAsync(Route, Valid, Token),
+            "list" => await anonymous.GetAsync(Route, Token),
+            "archived" => await anonymous.GetAsync(Route + "?archived=true", Token),
+            "get" => await anonymous.GetAsync(Route + "/1", Token),
+            "edit" => await anonymous.PutAsJsonAsync(Route + "/1", Valid, Token),
+            _ => await anonymous.PatchAsync(Route + "/1/" + operation, null, Token)
+        };
+        Assert.Equal(401, (int)response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateAndUpdate_IgnoreSuppliedOwner()
+    {
+        using var other = factory.CreateClient();
+        var userId = await SignInAsync(other, "Other");
+        var shoe = await CreateAsync(new { brand = "Stride", model = "Daily", userId });
+        Assert.Equal(_ownerId, (await StoredAsync(shoe.Id)).UserId);
+        using var update = await _client.PutAsJsonAsync($"{Route}/{shoe.Id}",
+            new { brand = "Stride", model = "Updated", userId }, Token);
+        Assert.Equal(200, (int)update.StatusCode);
+        var stored = await StoredAsync(shoe.Id);
+        Assert.Equal("Updated", stored.Model);
+        Assert.Equal(_ownerId, stored.UserId);
+    }
+
+    [Fact]
+    public async Task Collections_OnlyIncludeOwnActiveAndArchivedShoes()
+    {
+        using var other = factory.CreateClient();
+        var otherId = await SignInAsync(other, "Other");
+        var mine = await CreateAsync();
+        using var result = await other.PostAsJsonAsync(Route, Valid, Token);
+        Assert.Equal(201, (int)result.StatusCode);
+        var theirs = await result.Content.ReadFromJsonAsync<ShoeResponse>(Token);
+        Assert.NotNull(theirs);
+        Assert.Equal(otherId, (await StoredAsync(theirs.Id)).UserId);
+        Assert.Equal(new[] { mine.Id }, await ListAsync(""));
+        Assert.Equal(new[] { theirs.Id }, await ListAsync("", other));
+
+        await PatchAsync(mine.Id, "archive");
+        using var archive = await other.PatchAsync($"{Route}/{theirs.Id}/archive", null, Token);
+        Assert.Equal(204, (int)archive.StatusCode);
+        Assert.Equal(new[] { mine.Id }, await ListAsync("?archived=true"));
+        Assert.Equal(new[] { theirs.Id }, await ListAsync("?archived=true", other));
+    }
+
+    [Theory]
+    [InlineData("get", null)]
+    [InlineData("get", "archive")]
+    [InlineData("edit", null)]
+    [InlineData("archive", null)]
+    [InlineData("restore", "archive")]
+    [InlineData("retire", null)]
+    [InlineData("reactivate", "retire")]
+    public async Task OtherUsersShoe_ReturnsNotFoundWithoutChanges(string operation, string? preparation)
+    {
+        using var other = factory.CreateClient();
+        await SignInAsync(other, "Other");
+        var id = (await CreateAsync()).Id;
+        if (preparation != null)
+            await PatchAsync(id, preparation);
+        var original = await StoredAsync(id);
+        await AssertProblemAsync(other, id, operation, 404);
+        Assert.Equivalent(original, await StoredAsync(id), strict: true);
+    }
+
 
     public ValueTask DisposeAsync()
     {
@@ -181,9 +280,9 @@ public class ShoeApiTests(StrideKitApiFactory factory) : IClassFixture<StrideKit
         Assert.Empty(await ListAsync(""));
     }
 
-    private async Task<int[]> ListAsync(string query)
+    private async Task<int[]> ListAsync(string query, HttpClient? client = null)
     {
-        using var response = await _client.GetAsync(Route + query, Token);
+        using var response = await (client ?? _client).GetAsync(Route + query, Token);
         Assert.Equal(200, (int)response.StatusCode);
         var shoes = await response.Content.ReadFromJsonAsync<ShoeResponse[]>(Token);
         return shoes!.Select(s => s.Id).Order().ToArray();

@@ -8,9 +8,9 @@ namespace StrideKit.Application.Interfaces.Repositories
 
         public Task SaveChangesAsync(CancellationToken token = default);
 
-        public Task<Shoe?> GetByIdAsync(int  id, CancellationToken token = default);
+        public Task<Shoe?> GetByIdAsync(int  id, string userId, CancellationToken token = default);
 
-        public Task<List<Shoe>> GetAllAsync(bool archived = false, CancellationToken token = default);
+        public Task<List<Shoe>> GetAllAsync(string userId, bool archived = false, CancellationToken token = default);
 
     }
 }

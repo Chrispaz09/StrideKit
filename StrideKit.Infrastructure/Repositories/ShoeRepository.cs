@@ -21,17 +21,17 @@ namespace StrideKit.Infrastructure.Repositories
             await _context.SaveChangesAsync(token);
         }
 
-        public async Task<List<Shoe>> GetAllAsync(bool archived = false, CancellationToken token = default)
+        public async Task<List<Shoe>> GetAllAsync(string userId, bool archived = false, CancellationToken token = default)
         {
             return await _context.Shoes
                 .AsNoTracking()
-                .Where(shoe => shoe.DateArchived.HasValue == archived)
+                .Where(shoe => shoe.DateArchived.HasValue == archived && shoe.UserId == userId)
                 .ToListAsync(token);
         }
 
-        public async Task<Shoe?> GetByIdAsync(int id, CancellationToken token = default)
+        public async Task<Shoe?> GetByIdAsync(int id, string userId, CancellationToken token = default)
         {
-            return await _context.Shoes.FirstOrDefaultAsync(x => x.Id == id, token);
+            return await _context.Shoes.FirstOrDefaultAsync(shoe => shoe.Id == id && shoe.UserId == userId, token);
         }
 
         public async Task SaveChangesAsync(CancellationToken token = default)

@@ -1,4 +1,5 @@
-﻿using StrideKit.Application.DTOs.Requests.Shoes;
+﻿using StrideKit.Application.Interfaces.Services.Auth;
+using StrideKit.Application.DTOs.Requests.Shoes;
 using StrideKit.Application.DTOs.Responses.Shoes;
 using StrideKit.Application.Interfaces.Repositories;
 using StrideKit.Application.Interfaces.Services;
@@ -11,9 +12,12 @@ namespace StrideKit.Application.Implementations.Services
     {
         private readonly IShoeRepository _shoeRepository;
 
-        public ShoeService(IShoeRepository shoeRepository)
+        private readonly ICurrentUserService _currentUserService;
+
+        public ShoeService(IShoeRepository shoeRepository, ICurrentUserService currentUserService)
         {
             _shoeRepository = shoeRepository;
+            _currentUserService = currentUserService;
         }
 
         private static ShoeResponse MapToResponse(Shoe shoe)
@@ -21,6 +25,7 @@ namespace StrideKit.Application.Implementations.Services
             return new ShoeResponse
             {
                 Id = shoe.Id,
+                UserId = shoe.UserId,
                 Brand = shoe.Brand,
                 Model = shoe.Model,
                 Nickname = shoe.NickName,
@@ -51,7 +56,7 @@ namespace StrideKit.Application.Implementations.Services
         public async Task<ShoeResponse> CreateShoeAsync(CreateShoeRequest request, CancellationToken token = default)
         {
 
-            var shoe = new Shoe(request.Brand, request.Model, request.StartingMileage)
+            var shoe = new Shoe(request.Brand, request.Model, request.StartingMileage, _currentUserService.UserId)
             {
                 NickName = request.NickName,
                 Colorway = request.Colorway,
@@ -59,7 +64,6 @@ namespace StrideKit.Application.Implementations.Services
                 PurchaseDate = request.PurchaseDate,
                 Notes = request.Notes,
                 RunTypes = request.RunTypes,
-                
             };
 
             shoe.SetSuggestedReplacementMileage(request.SuggestedReplacementMileage);
@@ -72,7 +76,7 @@ namespace StrideKit.Application.Implementations.Services
 
         public async Task<IReadOnlyList<ShoeResponse>> GetAllShoesAsync(bool archived = false, CancellationToken token = default)
         {
-            var shoes = await _shoeRepository.GetAllAsync(archived, token);
+            var shoes = await _shoeRepository.GetAllAsync(_currentUserService.UserId, archived, token);
 
             return shoes.Select(MapToResponse).ToList();
         }
@@ -81,7 +85,7 @@ namespace StrideKit.Application.Implementations.Services
         {
             ArgumentOutOfRangeException.ThrowIfNegativeOrZero(id);
 
-            var shoe = await _shoeRepository.GetByIdAsync(id, token)
+            var shoe = await _shoeRepository.GetByIdAsync(id, _currentUserService.UserId, token)
                         ?? throw new KeyNotFoundException($"Shoe with ID {id} was not found.");
             return shoe;
         }
