@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using StrideKit.Api.IntegrationTests.Fixtures;
 using StrideKit.Application.DTOs.Requests.Runs;
@@ -114,6 +115,62 @@ public sealed class RunPersistenceTests(StrideKitApiFactory factory)
         Assert.Equal(0, empty.TotalDistanceMeters);
         Assert.Equal(0, empty.TotalDurationSeconds);
         Assert.Empty(_db.ChangeTracker.Entries());
+    }
+
+    [Fact]
+    public async Task ListQueries_AggregateInSqlWithBoundedCommandCounts()
+    {
+        // Keep the fixture's connection guard. Capture executed SQL only for this read context.
+        var commands = new List<string>();
+        var options = _scope.ServiceProvider.GetRequiredService<DbContextOptions<StrideKitDbContext>>();
+        await using var reader = new StrideKitDbContext(new DbContextOptionsBuilder<StrideKitDbContext>(options)
+            .LogTo(commands.Add, [RelationalEventId.CommandExecuted]).Options);
+        factory.Validate(reader.Database.GetDbConnection());
+        var shoes = new ShoeRepository(reader);
+        var runs = new RunRepository(reader);
+
+        async Task CheckReads(int count)
+        {
+            commands.Clear();
+            var rotation = await shoes.GetAllWithDistanceAsync(Owner, false, Token);
+            Assert.Equal(count, rotation.Count);
+            Assert.All(rotation, row => Assert.Equal(1000, row.TotalDistanceMeters));
+            Assert.Contains("SUM(", Assert.Single(commands));
+
+            commands.Clear();
+            var page = await runs.GetPageAsync(Owner, new RunQuery { PageSize = 1 }, Token);
+            Assert.Single(page.Items);
+            Assert.Equal(count, page.Count);
+            Assert.Equal(1000d * count, page.TotalDistanceMeters);
+            Assert.Equal(300L * count, page.TotalDurationSeconds);
+            Assert.Collection(commands,
+                aggregate =>
+                {
+                    Assert.Contains("COUNT_BIG(", aggregate);
+                    Assert.Contains("SUM(", aggregate);
+                },
+                items =>
+                {
+                    Assert.Contains("ORDER BY", items);
+                    Assert.Contains("OFFSET", items);
+                    Assert.Contains("FETCH NEXT", items);
+                });
+            Assert.Empty(reader.ChangeTracker.Entries());
+        }
+
+        await _runs.AddAsync(Run.CreateManual(Owner, Details(), _pair), Token);
+        await CheckReads(1);
+        var additional = Enumerable.Range(2, 24).Select(i => new Shoe("Brand", $"Pair {i}", 0, Owner)).ToList();
+        _db.Shoes.AddRange(additional);
+        await _db.SaveChangesAsync(Token);
+        _db.Runs.AddRange(additional.Select(shoe => Run.CreateManual(Owner, Details(), shoe)));
+        await _db.SaveChangesAsync(Token);
+        await CheckReads(25);
+
+        commands.Clear();
+        var empty = await runs.GetPageAsync(Owner, new RunQuery { ActivityType = ActivityType.Race }, Token);
+        Assert.Empty(empty.Items);
+        Assert.Contains("COUNT_BIG(", Assert.Single(commands));
     }
 
     [Fact]

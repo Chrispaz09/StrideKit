@@ -1,6 +1,7 @@
 using StrideKit.Domain.Entities;
 using StrideKit.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace StrideKit.Application.DTOs.Requests.Runs
 {
@@ -14,6 +15,7 @@ namespace StrideKit.Application.DTOs.Requests.Runs
 
         public required ActivityType ActivityType { get; init; }
 
+        [JsonConverter(typeof(RunTimestampConverter))]
         public required DateTimeOffset StartTime { get; init; }
 
         public required double DistanceMeters { get; init; }

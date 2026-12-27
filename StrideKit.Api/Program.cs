@@ -44,6 +44,8 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddScoped<IShoeRepository, ShoeRepository>();
 builder.Services.AddScoped<IShoeService, ShoeService>();
+builder.Services.AddScoped<IRunRepository, RunRepository>();
+builder.Services.AddScoped<IRunService, RunService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 

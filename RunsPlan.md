@@ -1,6 +1,6 @@
 # Manual runs, running statistics and shoe mileage
 
-**Phase 3 · Persistence review** · Domain and application work has progressed to SQL Server storage and repository verification. HTTP endpoints and service registration remain in Phase 4. No new packages.
+**Phases 1–6 complete · Ready for review** · The manual Runs backend includes five authenticated endpoints, owner-scoped statistics and shoe mileage. No new packages.
 
 **Final product decision.** Runs support create, read, update and permanent deletion. Only an explicit, authorized DELETE removes a run. The shoe and user survive. Shoe retirement, archival, reactivation and restoration remain unchanged and preserve all linked runs.
 
@@ -197,7 +197,7 @@ Full replacement example to unlink footwear and clear optional metrics.
 Example safe ProblemDetails fields for either a foreign or nonexistent assignment.
 
 ```json
-{ "status": 404, "title": "Not Found", "detail": "Shoe was not found." }
+{ "status": 404, "title": "Not Found", "detail": "The requested resource was not found." }
 ```
 
 ### Service flow and errors
@@ -295,9 +295,12 @@ Keep the future import adapter in Infrastructure, mapping provider payloads to v
 
 Existing cookie authentication has no explicit antiforgery validation for these writes. Carry forward the separate [Phase B proposal](FrontendAuthPlan.md). Resolve that risk before production deployment without silently expanding this feature.
 
-**Approval checkpoint**
+**Phase 5 and 6 verification**
 
-The file map, measurement conventions, ActivityType naming, historical shoe rules, baseline reconciliation, API contracts, permanent deletion, composite ownership and filtered provider index are approved. Pause for review after Phase 3 before implementing HTTP endpoints.
+- The Release solution build passed. Domain passed 81 tests, Application passed 43 and API Integration passed 110. All 234 passed with zero failures and zero skips. Integration tests used only guarded, disposable LocalDB catalogs.
+- [RunApiTests](Tests/StrideKit.Api.IntegrationTests/Runs/RunApiTests.cs) verifies combined filters, inclusive and exclusive time boundaries across offsets, tied starts, empty and out-of-range pages, invalid pagination, owner isolation and totals above Int32. The weighted example covers 1,000 m in 600 s plus 3,000 m in 900 s. Both pages report 375 s/km across 4,000 m.
+- [RunPersistenceTests](Tests/StrideKit.Api.IntegrationTests/Runs/RunPersistenceTests.cs) captured executed EF commands. At both 1 and 25 shoes, the rotation used one SQL read with SUM. A populated runs query used one aggregate read and one ordered, paginated read. No matches required only the aggregate. These are query counts, not a latency benchmark.
+- Offline Release migration review confirmed no pending EF model changes. The upgrade creates Runs, its two noncascading foreign keys and three indexes. The guarded upgrade test verifies existing ownership, mileage and shoe preference JSON. Rolling back AddRuns would drop run data.
 
 Phase 2 shares editable request fields through RunRequest. Phase 3 replaces both temporary IShoeRepository defaults with owner-scoped SQL projections. Shoe reads now require the AddRuns schema. The migration replaces IX_Shoes_UserId with the unique nonclustered key (UserId, Id), preserving the owner prefix. Verify upgrades only in the guarded test catalog.
 
