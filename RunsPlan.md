@@ -1,6 +1,6 @@
 # Manual runs, running statistics and shoe mileage
 
-**Phase 1 approved · Phase 2 under review** · Application contracts, services and unit tests are the current scope. Persistence and HTTP work require subsequent approval. No new packages. The five planned endpoints cover manual activity management and return statistics in the list response.
+**Phase 3 · Persistence review** · Domain and application work has progressed to SQL Server storage and repository verification. HTTP endpoints and service registration remain in Phase 4. No new packages.
 
 **Final product decision.** Runs support create, read, update and permanent deletion. Only an explicit, authorized DELETE removes a run. The shoe and user survive. Shoe retirement, archival, reactivation and restoration remain unchanged and preserve all linked runs.
 
@@ -62,7 +62,7 @@ ActivityType   Easy=1, Recovery=2, Long=3, Tempo=4, Interval=5,
 SurfaceType    Road=1, Trail=2, Track=3, Treadmill=4, Mixed=5, Other=6
 RaceDistance   OneMile=1, FiveK=2, TenK=3, FifteenK=4, TenMile=5,
                HalfMarathon=6, Marathon=7, Ultra=8, Other=9
-RunSource      Manual=1, Garmin=2, Strava=3, Coros=4
+RunSource      Manual=1, Garmin=2, Strava=3
 ```
 
 A long trail effort is (3, 2, null). A treadmill tempo is (4, 4, null). A road half marathon is (9, 1, 6). When changing a race to a training run, require the replacement payload to clear RaceDistance. Reject contradictory values with 400.
@@ -297,6 +297,8 @@ Existing cookie authentication has no explicit antiforgery validation for these 
 
 **Approval checkpoint**
 
-The file map, measurement conventions, ActivityType naming, historical shoe rules, baseline reconciliation, API contracts, permanent deletion, composite ownership and filtered provider index are approved. Phase 1 is approved. Pause for review after Phase 2 before starting persistence.
+The file map, measurement conventions, ActivityType naming, historical shoe rules, baseline reconciliation, API contracts, permanent deletion, composite ownership and filtered provider index are approved. Pause for review after Phase 3 before implementing HTTP endpoints.
 
-Phase 2 shares editable request fields through RunRequest. The existing store has no Runs table, so IShoeRepository temporarily adapts existing reads to ShoeWithDistance with zero linked meters. Phase 3 must replace both defaults with required owner-scoped SQL projections before enabling run writes. Verify nonzero distances in list, detail and post-update reads.
+Phase 2 shares editable request fields through RunRequest. Phase 3 replaces both temporary IShoeRepository defaults with owner-scoped SQL projections. Shoe reads now require the AddRuns schema. The migration replaces IX_Shoes_UserId with the unique nonclustered key (UserId, Id), preserving the owner prefix. Verify upgrades only in the guarded test catalog.
+
+Review item: the earlier proposal reserved Coros=4, but the committed RunSource enum contains only Manual, Garmin and Strava. The database constraint follows the committed values. Adding another provider requires a corresponding constraint migration.

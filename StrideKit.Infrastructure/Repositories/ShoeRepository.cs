@@ -29,6 +29,28 @@ namespace StrideKit.Infrastructure.Repositories
                 .ToListAsync(token);
         }
 
+        private IQueryable<ShoeWithDistance> WithDistance(IQueryable<Shoe> shoes, string userId)
+        {
+            return shoes.AsNoTracking()
+                .Where(shoe => shoe.UserId == userId)
+                .Select(shoe => new ShoeWithDistance(shoe, _context.Runs
+                    .Where(run => run.UserId == userId && run.ShoeId == shoe.Id)
+                    .Sum(run => (double?)run.DistanceMeters) ?? 0));
+        }
+
+        public Task<ShoeWithDistance?> GetWithDistanceAsync(int id, string userId, CancellationToken token)
+        {
+            return WithDistance(_context.Shoes.Where(shoe => shoe.Id == id), userId)
+                .SingleOrDefaultAsync(token);
+        }
+
+        public async Task<IReadOnlyList<ShoeWithDistance>> GetAllWithDistanceAsync(
+            string userId, bool archived, CancellationToken token)
+        {
+            return await WithDistance(_context.Shoes.Where(shoe => shoe.DateArchived.HasValue == archived), userId)
+                .ToListAsync(token);
+        }
+
         public async Task<Shoe?> GetByIdAsync(int id, string userId, CancellationToken token = default)
         {
             return await _context.Shoes.FirstOrDefaultAsync(shoe => shoe.Id == id && shoe.UserId == userId, token);
