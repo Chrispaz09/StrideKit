@@ -398,3 +398,16 @@ it('refreshes both lists without replaying a successful restore after a failed r
   expect(screen.getByText('Retired (1)')).toBeTruthy()
   expect(fetchMock.mock.calls.filter(([, options]) => options?.method === 'PATCH')).toHaveLength(1)
 })
+
+it.each(['save', 'patch', 'reconcile'])('propagates expiry during %s without replaying a write', async stage => {
+  const expired = vi.fn()
+  const keyboard = user()
+  fetchMock.mockResolvedValueOnce(Response.json([first]))
+  render(<ShoesPage onExpired={expired} />)
+  await keyboard.click(await screen.findByText(stage === 'save' ? 'Edit shoe' : 'Retire shoe'))
+  if (stage === 'reconcile') fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+  fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }))
+  await keyboard.click(stage === 'save' ? save() : dialog().getByText('Retire shoe'))
+  expect(expired).toHaveBeenCalledTimes(1)
+  expect(fetchMock).toHaveBeenCalledTimes(stage === 'reconcile' ? 3 : 2)
+})
