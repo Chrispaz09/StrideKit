@@ -10,6 +10,39 @@ namespace StrideKit.Domain.Tests.Entities
         private const string OwnerId = "runner";
 
         [Theory]
+        [InlineData(0, 10)]
+        [InlineData(1609.344, 11)]
+        [InlineData(3218.688, 12)]
+        [InlineData(804.672, 10.5)]
+        public void CalculateCurrentMileage_AddsMetersAsMilesWithoutChangingBaseline(double meters, double expected)
+        {
+            var shoe = new Shoe("Brand", "Model", 10, OwnerId);
+            Assert.Equal(expected, shoe.CalculateCurrentMileage(meters), 10);
+            shoe.Retire();
+            shoe.Archive();
+            Assert.Equal(expected, shoe.CalculateCurrentMileage(meters), 10);
+            Assert.Equal(10, shoe.StartingMileage);
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(double.NaN)]
+        [InlineData(double.PositiveInfinity)]
+        [InlineData(double.NegativeInfinity)]
+        public void CalculateCurrentMileage_RejectsInvalidAggregate(double meters)
+        {
+            var shoe = new Shoe("Brand", "Model", 10, OwnerId);
+            Assert.Throws<DomainValidationException>(() => shoe.CalculateCurrentMileage(meters));
+        }
+
+        [Fact]
+        public void CalculateCurrentMileage_RejectsOverflow()
+        {
+            var shoe = new Shoe("Brand", "Model", double.MaxValue, OwnerId);
+            Assert.Throws<DomainValidationException>(() => shoe.CalculateCurrentMileage(double.MaxValue));
+        }
+
+        [Theory]
         [InlineData(null)]
         [InlineData("")]
         [InlineData("   ")]

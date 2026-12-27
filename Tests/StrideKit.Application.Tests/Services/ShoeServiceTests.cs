@@ -26,6 +26,8 @@ namespace StrideKit.Application.Tests.Services
             var shoe = new Shoe("Brooks", "Ghost", 10, OwnerId) { Id = 42 };
             _repository.Setup(r => r.GetByIdAsync(shoe.Id, OwnerId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(shoe);
+            _repository.Setup(r => r.GetWithDistanceAsync(shoe.Id, OwnerId, TestContext.Current.CancellationToken))
+                .ReturnsAsync(new ShoeWithDistance(shoe, 3218.688));
             return shoe;
         }
 
@@ -60,6 +62,7 @@ namespace StrideKit.Application.Tests.Services
                 It.IsAny<CancellationToken>()), Times.Once);
             _repository.VerifyNoOtherCalls();
             Assert.Equal(73, result.Id);
+            Assert.Equal(20.5, result.CurrentMileage);
             Assert.Equal(request.NickName, result.Nickname);
             Assert.Equal(request.RunTypes, result.RunTypes);
             Assert.Equal(threshold, result.SuggestedReplacementMileage);
@@ -102,6 +105,7 @@ namespace StrideKit.Application.Tests.Services
 
             Assert.Equal(shoe.Id, result.Id);
             Assert.True(result.IsArchived);
+            Assert.Equal(12, result.CurrentMileage, 8);
             Assert.Equal(shoe.DateArchived, result.DateArchived);
             Assert.Equal(ShoeStatus.Retired, result.Status);
             Assert.Equal(shoe.DateRetired, result.DateRetired);
@@ -111,13 +115,13 @@ namespace StrideKit.Application.Tests.Services
         [Fact]
         public async Task GetAllShoesAsync_DefaultFilter_RequestsUnarchivedAndReturnsEmptyList()
         {
-            _repository.Setup(r => r.GetAllAsync(OwnerId, false, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new List<Shoe>());
+            _repository.Setup(r => r.GetAllWithDistanceAsync(OwnerId, false, TestContext.Current.CancellationToken))
+                .ReturnsAsync(Array.Empty<ShoeWithDistance>());
 
             var result = await _service.GetAllShoesAsync(token: TestContext.Current.CancellationToken);
 
             Assert.Empty(result);
-            _repository.Verify(r => r.GetAllAsync(OwnerId, false, It.IsAny<CancellationToken>()), Times.Once);
+            _repository.Verify(r => r.GetAllWithDistanceAsync(OwnerId, false, TestContext.Current.CancellationToken), Times.Once);
             _repository.VerifyNoOtherCalls();
         }
 
@@ -129,14 +133,15 @@ namespace StrideKit.Application.Tests.Services
             var shoe = new Shoe("Brooks", "Ghost", 5, OwnerId) { Id = 9 };
             if (archived)
                 shoe.Archive();
-            _repository.Setup(r => r.GetAllAsync(OwnerId, archived, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new List<Shoe> { shoe });
+            _repository.Setup(r => r.GetAllWithDistanceAsync(OwnerId, archived, TestContext.Current.CancellationToken))
+                .ReturnsAsync(new[] { new ShoeWithDistance(shoe, 1609.344) });
 
             var result = Assert.Single(await _service.GetAllShoesAsync(archived, TestContext.Current.CancellationToken));
 
             Assert.Equal(shoe.Id, result.Id);
             Assert.Equal(archived, result.IsArchived);
-            _repository.Verify(r => r.GetAllAsync(OwnerId, archived, It.IsAny<CancellationToken>()), Times.Once);
+            Assert.Equal(6, result.CurrentMileage, 8);
+            _repository.Verify(r => r.GetAllWithDistanceAsync(OwnerId, archived, TestContext.Current.CancellationToken), Times.Once);
             _repository.VerifyNoOtherCalls();
         }
 
@@ -158,6 +163,7 @@ namespace StrideKit.Application.Tests.Services
             var result = await _service.UpdateShoeAsync(shoe.Id, request, TestContext.Current.CancellationToken);
 
             Assert.Equal(original, (result.Id, result.DateAdded, result.Status, result.DateRetired));
+            Assert.Equal(47, result.CurrentMileage, 8);
             Assert.Equal(("Saucony", "Ride", 45d), (shoe.Brand, shoe.Model, shoe.StartingMileage));
             Assert.Equal(400d, shoe.SuggestedReplacementMileage);
             Assert.Equal(request.RunTypes, shoe.RunTypes);
