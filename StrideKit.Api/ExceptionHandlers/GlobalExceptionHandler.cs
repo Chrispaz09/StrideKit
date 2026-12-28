@@ -21,7 +21,9 @@ namespace StrideKit.Api.ExceptionHandlers
                 //Domain Errors
                 DomainValidationException => (StatusCodes.Status400BadRequest, exception.Message),
                 ArchivedShoeException => (StatusCodes.Status409Conflict, exception.Message),
+                ShoeHistoryConflictException => (StatusCodes.Status409Conflict, exception.Message),
                 //Application Errors
+                MissingRunOwnerException => (StatusCodes.Status401Unauthorized, exception.Message),
                 RegistrationFailedException registration => (StatusCodes.Status400BadRequest,
                     registration.Errors.Count > 0 ? string.Join(" ", registration.Errors) : registration.Message),
                 LoginFailedException => (StatusCodes.Status400BadRequest, exception.Message),

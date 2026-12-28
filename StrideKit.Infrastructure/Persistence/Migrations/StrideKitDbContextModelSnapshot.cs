@@ -155,6 +155,126 @@ namespace StrideKit.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("StrideKit.Domain.Entities.Run", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ActivityType")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("AverageCadence")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("AverageHeartRate")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Calories")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("DateAdded")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<double>("DistanceMeters")
+                        .HasColumnType("float");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ElapsedSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<double?>("ElevationGainMeters")
+                        .HasColumnType("float");
+
+                    b.Property<string>("ExternalActivityId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<int?>("MaxHeartRate")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int?>("PerceivedEffort")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("RaceDistance")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ShoeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("StartTime")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("SurfaceType")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Source", "ExternalActivityId")
+                        .IsUnique()
+                        .HasFilter("[ExternalActivityId] IS NOT NULL");
+
+                    b.HasIndex("UserId", "StartTime", "Id")
+                        .IsDescending(false, true, true);
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("UserId", "StartTime", "Id"), new[] { "ActivityType", "DistanceMeters", "DurationSeconds" });
+
+                    b.HasIndex("UserId", "ShoeId", "StartTime", "Id")
+                        .IsDescending(false, false, true, true);
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("UserId", "ShoeId", "StartTime", "Id"), new[] { "DistanceMeters", "DurationSeconds" });
+
+                    b.ToTable("Runs", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Runs_ActivityType", "[ActivityType] IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)");
+
+                            t.HasCheckConstraint("CK_Runs_Cadence", "[AverageCadence] IS NULL OR [AverageCadence] > 0");
+
+                            t.HasCheckConstraint("CK_Runs_Calories", "[Calories] IS NULL OR [Calories] >= 0");
+
+                            t.HasCheckConstraint("CK_Runs_Distance", "[DistanceMeters] > 0");
+
+                            t.HasCheckConstraint("CK_Runs_Duration", "[DurationSeconds] > 0");
+
+                            t.HasCheckConstraint("CK_Runs_Effort", "[PerceivedEffort] IS NULL OR [PerceivedEffort] BETWEEN 1 AND 10");
+
+                            t.HasCheckConstraint("CK_Runs_Elapsed", "[ElapsedSeconds] IS NULL OR [ElapsedSeconds] >= [DurationSeconds]");
+
+                            t.HasCheckConstraint("CK_Runs_Elevation", "[ElevationGainMeters] IS NULL OR [ElevationGainMeters] >= 0");
+
+                            t.HasCheckConstraint("CK_Runs_HeartRate", "([AverageHeartRate] IS NULL OR [AverageHeartRate] > 0) AND ([MaxHeartRate] IS NULL OR [MaxHeartRate] > 0) AND ([AverageHeartRate] IS NULL OR [MaxHeartRate] IS NULL OR [AverageHeartRate] <= [MaxHeartRate])");
+
+                            t.HasCheckConstraint("CK_Runs_RaceDistance", "[RaceDistance] IS NULL OR ([ActivityType] = 9 AND [RaceDistance] IN (1, 2, 3, 4, 5, 6, 7, 8, 9))");
+
+                            t.HasCheckConstraint("CK_Runs_Source", "[Source] IN (1, 2, 3) AND ([Source] <> 1 OR [ExternalActivityId] IS NULL)");
+
+                            t.HasCheckConstraint("CK_Runs_SurfaceType", "[SurfaceType] IS NULL OR [SurfaceType] IN (1, 2, 3, 4, 5, 6)");
+
+                            t.HasCheckConstraint("CK_Runs_Title", "LEN(TRIM([Title])) > 0");
+                        });
+                });
+
             modelBuilder.Entity("StrideKit.Domain.Entities.Shoe", b =>
                 {
                     b.Property<int>("Id")
@@ -221,7 +341,9 @@ namespace StrideKit.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId");
+                    b.HasAlternateKey("UserId", "Id");
+
+                    SqlServerKeyBuilderExtensions.IsClustered(b.HasAlternateKey("UserId", "Id"), false);
 
                     b.ToTable("Shoes", (string)null);
                 });
@@ -342,6 +464,21 @@ namespace StrideKit.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("StrideKit.Domain.Entities.Run", b =>
+                {
+                    b.HasOne("StrideKit.Infrastructure.Identity.Entities.ApplicationUser", null)
+                        .WithMany("Runs")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.ClientNoAction)
+                        .IsRequired();
+
+                    b.HasOne("StrideKit.Domain.Entities.Shoe", null)
+                        .WithMany()
+                        .HasForeignKey("UserId", "ShoeId")
+                        .HasPrincipalKey("UserId", "Id")
+                        .OnDelete(DeleteBehavior.ClientNoAction);
+                });
+
             modelBuilder.Entity("StrideKit.Domain.Entities.Shoe", b =>
                 {
                     b.HasOne("StrideKit.Infrastructure.Identity.Entities.ApplicationUser", null)
@@ -353,6 +490,8 @@ namespace StrideKit.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("StrideKit.Infrastructure.Identity.Entities.ApplicationUser", b =>
                 {
+                    b.Navigation("Runs");
+
                     b.Navigation("Shoes");
                 });
 #pragma warning restore 612, 618

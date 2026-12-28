@@ -18,6 +18,8 @@ namespace StrideKit.Application.DTOs.Responses.Shoes
 
         public double StartingMileage { get; init; }
 
+        public double CurrentMileage { get; init; }
+
         public double? SuggestedReplacementMileage { get; init; }
 
         public string? Image { get; init; }

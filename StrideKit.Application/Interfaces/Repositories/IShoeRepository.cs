@@ -2,6 +2,8 @@
 
 namespace StrideKit.Application.Interfaces.Repositories
 {
+    public sealed record ShoeWithDistance(Shoe Shoe, double TotalDistanceMeters);
+
     public interface IShoeRepository
     {
         public Task AddAsync(Shoe shoe, CancellationToken token = default);
@@ -12,5 +14,9 @@ namespace StrideKit.Application.Interfaces.Repositories
 
         public Task<List<Shoe>> GetAllAsync(string userId, bool archived = false, CancellationToken token = default);
 
+        Task<ShoeWithDistance?> GetWithDistanceAsync(int id, string userId, CancellationToken token);
+
+        Task<IReadOnlyList<ShoeWithDistance>> GetAllWithDistanceAsync(
+            string userId, bool archived, CancellationToken token);
     }
 }

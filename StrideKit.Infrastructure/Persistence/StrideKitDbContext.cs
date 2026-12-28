@@ -14,6 +14,7 @@ public class StrideKitDbContext : IdentityDbContext<ApplicationUser>
     }
 
     public DbSet<Shoe> Shoes => Set<Shoe>();
+    public DbSet<Run> Runs => Set<Run>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

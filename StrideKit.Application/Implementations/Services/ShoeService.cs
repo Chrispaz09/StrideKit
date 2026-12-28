@@ -20,7 +20,7 @@ namespace StrideKit.Application.Implementations.Services
             _currentUserService = currentUserService;
         }
 
-        private static ShoeResponse MapToResponse(Shoe shoe)
+        private static ShoeResponse MapToResponse(Shoe shoe, double totalDistanceMeters)
         {
             return new ShoeResponse
             {
@@ -40,6 +40,7 @@ namespace StrideKit.Application.Implementations.Services
                 Status = shoe.Status,
                 IsArchived = shoe.IsArchived,
                 StartingMileage = shoe.StartingMileage,
+                CurrentMileage = shoe.CalculateCurrentMileage(totalDistanceMeters),
                 SuggestedReplacementMileage = shoe.SuggestedReplacementMileage
             };
         }
@@ -70,15 +71,15 @@ namespace StrideKit.Application.Implementations.Services
 
             await _shoeRepository.AddAsync(shoe, token);
 
-            return MapToResponse(shoe);
+            return MapToResponse(shoe, 0);
 
         }
 
         public async Task<IReadOnlyList<ShoeResponse>> GetAllShoesAsync(bool archived = false, CancellationToken token = default)
         {
-            var shoes = await _shoeRepository.GetAllAsync(_currentUserService.UserId, archived, token);
+            var shoes = await _shoeRepository.GetAllWithDistanceAsync(_currentUserService.UserId, archived, token);
 
-            return shoes.Select(MapToResponse).ToList();
+            return shoes.Select(row => MapToResponse(row.Shoe, row.TotalDistanceMeters)).ToList();
         }
 
         private async Task<Shoe> GetShoeAsync(int id, CancellationToken token = default)
@@ -92,7 +93,10 @@ namespace StrideKit.Application.Implementations.Services
 
         public async Task<ShoeResponse> GetShoeByIdAsync(int id, CancellationToken token = default)
         {
-            return MapToResponse(await GetShoeAsync(id, token));
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(id);
+            var row = await _shoeRepository.GetWithDistanceAsync(id, _currentUserService.UserId, token)
+                ?? throw new KeyNotFoundException($"Shoe with ID {id} was not found.");
+            return MapToResponse(row.Shoe, row.TotalDistanceMeters);
         }
 
         public async Task ReactivateShoeAsync(int id, CancellationToken token = default)
@@ -144,7 +148,7 @@ namespace StrideKit.Application.Implementations.Services
 
             await _shoeRepository.SaveChangesAsync(token);
 
-            return MapToResponse(shoe);
+            return await GetShoeByIdAsync(id, token);
         }
     }
 }

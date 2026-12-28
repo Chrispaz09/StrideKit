@@ -64,11 +64,12 @@ public sealed class StrideKitApiFactory : WebApplicationFactory<ShoeController>
         await (_setup ??= CreateDatabaseAsync());
         using var scope = Services.CreateScope();
         var context = VerifiedContext(scope);
+        await context.Runs.ExecuteDeleteAsync();
         await context.Shoes.ExecuteDeleteAsync();
         await context.Users.ExecuteDeleteAsync();
     }
 
-    private StrideKitDbContext VerifiedContext(IServiceScope scope)
+    internal StrideKitDbContext VerifiedContext(IServiceScope scope)
     {
         var context = scope.ServiceProvider.GetRequiredService<StrideKitDbContext>();
         if (!context.Database.IsSqlServer())
@@ -144,7 +145,16 @@ public sealed class StrideKitApiFactory : WebApplicationFactory<ShoeController>
         }
     }
 
-    private async Task CreateDatabaseAsync()
+    internal async Task VerifyUpgradeAsync(Func<StrideKitDbContext, Task> seedBeforeRuns)
+    {
+        if (_setup is not null)
+            throw new InvalidOperationException("Upgrade tests require a fresh test catalog.");
+
+        _setup = CreateDatabaseAsync(seedBeforeRuns);
+        await _setup;
+    }
+
+    private async Task CreateDatabaseAsync(Func<StrideKitDbContext, Task>? seedBeforeRuns = null)
     {
         using var scope = Services.CreateScope();
         var context = VerifiedContext(scope);
@@ -157,9 +167,19 @@ public sealed class StrideKitApiFactory : WebApplicationFactory<ShoeController>
             _ownedDatabase = await DatabaseIdentityAsync(admin, "initialization");
         }
 
+        if (seedBeforeRuns is not null)
+        {
+            await context.Database.MigrateAsync("20261226200606_AddUserIdentityAndShoeOwnership");
+            await seedBeforeRuns(context);
+            context.ChangeTracker.Clear();
+        }
+
         await context.Database.MigrateAsync();
-        if (!(await context.Database.GetAppliedMigrationsAsync()).Contains("20261218031438_InitialCreate"))
+        var applied = await context.Database.GetAppliedMigrationsAsync();
+        if (!applied.Contains("20261218031438_InitialCreate"))
             throw new InvalidOperationException("InitialCreate was not applied.");
+        if (!applied.Contains("20261227220320_AddRuns"))
+            throw new InvalidOperationException("AddRuns was not applied.");
     }
 
     public override async ValueTask DisposeAsync()

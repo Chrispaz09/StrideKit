@@ -73,6 +73,18 @@ namespace StrideKit.Domain.Entities
             }
         }
 
+        public double CalculateCurrentMileage(double totalDistanceMeters)
+        {
+            if (!double.IsFinite(totalDistanceMeters) || totalDistanceMeters < 0)
+                throw new DomainValidationException("Total run distance must be finite and nonnegative.");
+
+            var mileage = StartingMileage + totalDistanceMeters / Run.MetersPerMile;
+            if (!double.IsFinite(mileage))
+                throw new DomainValidationException("Calculated mileage must be finite.");
+
+            return mileage;
+        }
+
         public void SetStartingMileage(double mileage)
         {
             if (mileage < 0 || !double.IsFinite(mileage))

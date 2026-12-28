@@ -12,6 +12,7 @@ public class ShoeConfiguration : IEntityTypeConfiguration<Shoe>
         builder.ToTable("Shoes");
 
         builder.HasKey(s => s.Id);
+        builder.HasAlternateKey(s => new { s.UserId, s.Id }).IsClustered(false);
 
         //Run types will be stored in a column with a primitive list as json.
         builder.PrimitiveCollection(s => s.RunTypes)
